@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 - Documentation rewritten, no code changes
+
+- README rewritten to be shorter and easier to read; fine points moved to `docs/details.md`.
+
 ## 0.1.0 - 2026-12-23
 
 - First release: every current method of Trengy API v1 (energy info, order by TRX transfer hash,

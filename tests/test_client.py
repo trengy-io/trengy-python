@@ -293,7 +293,7 @@ class ClientTest(unittest.TestCase):
             "GET /account/balance",
             "GET /account/recharge-address",
         ])
-        self.assertTrue(all(r["headers"]["user-agent"] == "trengy-python/0.1.0" for r in self.fake.state.requests))
+        self.assertTrue(all(r["headers"]["user-agent"] == "trengy-python/0.1.1" for r in self.fake.state.requests))
 
     def test_base_url_rules(self) -> None:
         with self.assertRaises(ValueError):

@@ -50,7 +50,7 @@ __all__ = [
     "BuyAndWaitResult",
 ]
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 DEFAULT_BASE_URL = "https://trengy.io/api/v1"
 
 #: Final statuses of an order bought from the balance.
