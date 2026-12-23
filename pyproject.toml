@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "trengy"
+version = "0.1.0"
+description = "Official client for the Trengy API: TRON Energy for USDT transfers."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Trengy" }]
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["trengy", "tron", "energy", "usdt", "trc20", "tron-energy", "api-client", "sdk"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://trengy.io"
+Documentation = "https://trengy.io/developers"
+Repository = "https://github.com/trengy-io/trengy-python"
+Issues = "https://github.com/trengy-io/trengy-python/issues"
+Changelog = "https://github.com/trengy-io/trengy-python/blob/main/CHANGELOG.md"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/trengy"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/trengy", "tests", "README.md", "LICENSE", "CHANGELOG.md", "pyproject.toml"]
+
+[tool.mypy]
+strict = true
+python_version = "3.10"

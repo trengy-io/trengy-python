@@ -1,0 +1,2829 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Trengy API",
+    "version": "1.0.0",
+    "description": "Compatible methods: GET /energy/info, GET /energy/order/{depositHash}, POST /energy/order, GET /energy/order/api/{id}, GET /account/info, GET /account/balance, GET /account/recharge-address. A program written for a service with the same methods works with this base URL: replace the base URL and the key. Keyed methods take X-Api-Key (or Authorization: Bearer); 20 requests per second per key, 50 per IP before the key is checked. Add ?extended=1 to get Trengy fields. GET /prices, GET /payments/{txHash} and POST /payments/{txHash}/claim keep answering for old programs but are no longer documented: use the methods here (the claim is POST /energy/order/{depositHash}/claim). TRON Energy for USDT transfers. Without sign-up: ask the prices, send the exact TRX amount, then check the payment status by its transaction hash. A payment to quickBuy.address gives Energy to the address the payment came from, so never pay from an exchange. A payment to apiPayment.address gives Energy to any address you name; how you name it is apiPayment.memoRecipients in GET /prices, read right before paying. false: with POST /payments/{txHash}/claim, signed by the paying wallet, within 10 minutes of the payment block; otherwise the Energy goes to the paying address. true: in the transaction Note; without a Note the Energy goes to the paying address right away and the claim answers 409 CLAIM_NOT_NEEDED. Amounts are strings: ...Sun is an integer in SUN (1 TRX = 1000000 SUN), ...Trx is a decimal string. Times are ISO 8601 in UTC. Every response of the API has an X-Request-Id header; errors carry the same id. A request with an incorrectly encoded URL can get a 400 without the v1 error body and without X-Request-Id. Open methods allow 10 requests per second from one IP in total. v1 only adds fields; nothing is removed or renamed. Docs: https://trengy.io/developers"
+  },
+  "servers": [
+    {
+      "url": "https://trengy.io/api/v1"
+    }
+  ],
+  "externalDocs": {
+    "description": "Docs, statuses and examples",
+    "url": "https://trengy.io/developers"
+  },
+  "paths": {
+    "/energy/info": {
+      "get": {
+        "operationId": "getEnergyInfo",
+        "security": [],
+        "summary": "Sales status, price, minimum and the payment address",
+        "responses": {
+          "200": {
+            "description": "Current parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/EnergyInfo"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EnergyInfoExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "extended",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "1 - add Trengy fields to the answer."
+          }
+        ]
+      }
+    },
+    "/energy/order/{depositHash}": {
+      "get": {
+        "operationId": "getDepositOrder",
+        "security": [],
+        "summary": "Status of a purchase made by a TRX transfer",
+        "parameters": [
+          {
+            "name": "depositHash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{64}$"
+            }
+          },
+          {
+            "name": "extended",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "1 - add Trengy fields to the answer."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The order of this payment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DepositOrder"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DepositOrderExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not 64 hex characters: plain text \"Invalid deposit hash\".",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not seen yet: keep polling every few seconds.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/energy/order": {
+      "post": {
+        "operationId": "createOrder",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Buy Energy from the prepaid balance for one address",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "wait",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "1 - wait for the result up to 15 seconds."
+          },
+          {
+            "name": "extended",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "1 - add Trengy fields to the answer."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted (or the original order of a repeated clientOrderId).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CreateOrderResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CreateOrderResponseExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused, nothing charged: application/json with code; a malformed body or field - application/problem+json with errors and no code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, unknown or revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden (the key can only read) or recipient_not_allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "idempotency_conflict or price_changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited: more than the key allows per second.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "system_inactive (sales paused) or check_unavailable; nothing charged.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/energy/order/api/{id}": {
+      "get": {
+        "operationId": "getApiOrder",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Status of an order paid from the balance",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "extended",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "1 - add Trengy fields to the answer."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiOrder"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiOrderExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, unknown or revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such order in this account.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/info": {
+      "get": {
+        "operationId": "getAccountInfo",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Balance, price and recharge address",
+        "responses": {
+          "200": {
+            "description": "Account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AccountInfo"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AccountInfoExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, unknown or revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "extended",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "1 - add Trengy fields to the answer."
+          }
+        ]
+      }
+    },
+    "/account/balance": {
+      "get": {
+        "operationId": "getAccountBalance",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Balance only",
+        "responses": {
+          "200": {
+            "description": "Balance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AccountBalance"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AccountBalanceExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, unknown or revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "extended",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "1 - add Trengy fields to the answer."
+          }
+        ]
+      }
+    },
+    "/account/recharge-address": {
+      "get": {
+        "operationId": "getRechargeAddress",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Personal recharge address",
+        "responses": {
+          "200": {
+            "description": "Address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RechargeAddress"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RechargeAddressExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, unknown or revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "extended",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "1 - add Trengy fields to the answer."
+          }
+        ]
+      }
+    },
+    "/account/recharge-address/regenerate": {
+      "post": {
+        "operationId": "regenerateRechargeAddress",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Not supported: the recharge address is permanent",
+        "responses": {
+          "401": {
+            "description": "The key is missing, unknown or revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "address_change_too_soon, always: the address cannot be changed.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "extended",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "1 - add Trengy fields to the answer."
+          }
+        ]
+      }
+    },
+    "/energy/orders": {
+      "post": {
+        "operationId": "createOrders",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Trengy: buy for 1 to 20 addresses in one call (all or none)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted orders in the order of items.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/OrdersResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OrdersResponseExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused, nothing charged: application/json with code; a malformed body or field - application/problem+json with errors and no code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, unknown or revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden (the key can only read) or recipient_not_allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "idempotency_conflict or price_changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited: more than the key allows per second.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "system_inactive (sales paused) or check_unavailable; nothing charged.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "extended",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "1 - add Trengy fields to the answer."
+          }
+        ]
+      },
+      "get": {
+        "operationId": "listApiOrders",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Trengy: orders paid from the balance through the API, newest first",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "extended",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "1 - add Trengy fields to the answer."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of orders.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/OrdersPage"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OrdersPageExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, unknown or revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/energy/quote": {
+      "post": {
+        "operationId": "quoteOrders",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Trengy: the price of a purchase without buying",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Price per address and total.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/QuoteResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuoteResponseExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused, nothing charged: application/json with code; a malformed body or field - application/problem+json with errors and no code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The key is missing, unknown or revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "system_inactive: purchases through the API are not open.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BusinessError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BusinessErrorExtended"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "extended",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "description": "1 - add Trengy fields to the answer."
+          }
+        ]
+      }
+    },
+    "/energy/order/{depositHash}/claim": {
+      "post": {
+        "operationId": "claimDepositOrder",
+        "security": [],
+        "summary": "Name the recipient of the Energy for a payment to apiPayment.address",
+        "description": "Outdated: while memoRecipients is true (GET /energy/info?extended=1, apiPayment.memoRecipients in GET /prices), a transfer to the API address gives Energy to the sender right away; to send it to another address, write that address in the transfer memo (Note), and the claim answers 409 CLAIM_NOT_NEEDED. While it is false, and for transfers made before it turned true, the claim names the recipient within 10 minutes of the block.",
+        "parameters": [
+          {
+            "name": "depositHash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{64}$",
+              "description": "Hash (txid) of your TRX payment, 64 hex characters."
+            }
+          },
+          {
+            "name": "wait",
+            "in": "query",
+            "required": false,
+            "description": "1 (default) - wait for the delivery up to about 15 seconds; 0 - answer at once. Any other value is 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recipient named: the payment status - IN_PROGRESS, FULFILLED, or FAILED when a repeated claim finds a delivery that did not succeed.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST - the body is wrong; INVALID_ADDRESS - recipientAddress is not a TRON address; INVALID_SIGNATURE - the signature is not 65 bytes in hex or cannot be verified; RECIPIENT_NOT_ACTIVATED - the recipient is not activated in TRON (the payment keeps waiting, name another address).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SIGNATURE_MISMATCH - the signature is not from the paying wallet, or it signs another payment or recipient.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PAYMENT_NOT_FOUND - the payment is not final in the network yet or is not a payment to apiPayment.address: repeat after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "NOT_CLAIMABLE - a payment to quickBuy.address, an amount that matches no package, or the 10 minutes are over (the Energy goes to the paying address); ALREADY_CLAIMED - another recipient is named; PAYER_PERMISSIONS_UNSUPPORTED - the paying wallet has changed or multi-signature permissions, so the Energy can go only to the paying address (it goes there when the 10 minutes are over).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "INVALID_REQUEST - the body is too large.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "INVALID_REQUEST - the body has a content type the API does not read, for example application/xml (send JSON with Content-Type: application/json). A text/plain body gets 400 INVALID_REQUEST.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED - more than 10 requests per second from one IP, or more than 30 checks per minute of payments that are not in our records yet.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "description": "SALES_UNAVAILABLE - sales are paused; CHECK_UNAVAILABLE - the payment, the paying wallet or the recipient cannot be checked right now, or payments to apiPayment.address are not accepted right now. The payment keeps waiting: repeat after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ClaimRequest": {
+        "type": "object",
+        "properties": {
+          "recipientAddress": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "TRON address that receives the Energy (base58, starts with T). It must be activated."
+          },
+          "signature": {
+            "type": "string",
+            "maxLength": 140,
+            "description": "Signature of the message trengy:claim:<txHash in lowercase>:<recipientAddress> by the wallet that sent the payment: the standard TRON message signature (TIP-191, tronWeb.trx.signMessageV2). 65 bytes in hex, with or without 0x."
+          }
+        },
+        "required": [
+          "recipientAddress",
+          "signature"
+        ],
+        "description": "Name the recipient of the Energy for a payment to apiPayment.address."
+      },
+      "Prices": {
+        "type": "object",
+        "properties": {
+          "pricePerTransferSun": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "description": "Price of one USDT transfer (65000 Energy for 1 hour), in SUN."
+          },
+          "pricePerTransferTrx": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,6})?$",
+            "description": "Price of one USDT transfer, in TRX."
+          },
+          "energyPerTransfer": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Energy for one USDT transfer to an address that already holds USDT."
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How long the Energy stays on the address, in seconds."
+          },
+          "salesAvailable": {
+            "type": "boolean",
+            "description": "false while sales are paused: quickBuy.address is null then, do not send TRX."
+          },
+          "quickBuy": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^T[1-9A-HJ-NP-Za-km-z]{33}$",
+                    "description": "TRON address (base58, starts with T)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where to send TRX for Energy to the address the payment comes from. null means this payment address is unavailable right now: do not send TRX to it. It is null whenever salesAvailable is false, and can be null while salesAvailable is true."
+              },
+              "packages": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "transfers": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "USDT transfers the package covers."
+                    },
+                    "energy": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Energy you receive."
+                    },
+                    "amountSun": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$",
+                      "description": "Exact payment amount in SUN. Any other amount does not match a package."
+                    },
+                    "amountTrx": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,6})?$",
+                      "description": "Exact payment amount in TRX."
+                    }
+                  },
+                  "required": [
+                    "transfers",
+                    "energy",
+                    "amountSun",
+                    "amountTrx"
+                  ]
+                },
+                "description": "Packages 1 to 20 transfers with exact amounts."
+              }
+            },
+            "required": [
+              "address",
+              "packages"
+            ],
+            "description": "Energy goes to the address the payment came from."
+          },
+          "apiPayment": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^T[1-9A-HJ-NP-Za-km-z]{33}$",
+                    "description": "TRON address (base58, starts with T)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where to send TRX for Energy to any address. null means this payment address is unavailable right now: do not send TRX to it. It is null whenever salesAvailable is false, and can be null while salesAvailable is true."
+              },
+              "packages": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "transfers": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "USDT transfers the package covers."
+                    },
+                    "energy": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Energy you receive."
+                    },
+                    "amountSun": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)$",
+                      "description": "Exact payment amount in SUN. Any other amount does not match a package."
+                    },
+                    "amountTrx": {
+                      "type": "string",
+                      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,6})?$",
+                      "description": "Exact payment amount in TRX."
+                    }
+                  },
+                  "required": [
+                    "transfers",
+                    "energy",
+                    "amountSun",
+                    "amountTrx"
+                  ]
+                },
+                "description": "Packages 1 to 20 transfers with exact amounts."
+              },
+              "memoRecipients": {
+                "type": "boolean",
+                "description": "Which rule names the recipient of a payment to this address, by the block time of the payment. false: name it with POST /payments/{txHash}/claim, signed by the paying wallet, within 10 minutes of the payment block; otherwise the Energy goes to the paying address. true: write the recipient address in the transaction Note; without a Note the Energy goes to the paying address right away, and the claim answers 409 CLAIM_NOT_NEEDED. Read it right before paying."
+              }
+            },
+            "required": [
+              "address",
+              "packages",
+              "memoRecipients"
+            ],
+            "description": "Energy goes to the address you name: by the claim or by the transaction Note, see memoRecipients."
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "minEnergy": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "maxEnergy": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "maxTransfers": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "maxRecipients": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "specialPrice": {
+                "description": "Your price for purchases from the balance. Only with a valid API key and only when it is lower than the regular price.",
+                "type": "object",
+                "properties": {
+                  "pricePerTransferSun": {
+                    "type": "string",
+                    "description": "Price of 65,000 Energy from the balance, SUN"
+                  },
+                  "pricePerTransferTrx": {
+                    "type": "string",
+                    "description": "The same price in TRX"
+                  },
+                  "energyUnitPriceSun": {
+                    "description": "Price of one unit of Energy from the balance by API key, SUN",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "pricePerTransferSun",
+                  "pricePerTransferTrx",
+                  "energyUnitPriceSun"
+                ]
+              }
+            },
+            "required": [
+              "minEnergy",
+              "maxEnergy",
+              "maxTransfers",
+              "maxRecipients"
+            ],
+            "description": "Limits of purchases from an account balance (API keys, coming soon). Not used without an API key."
+          }
+        },
+        "required": [
+          "pricePerTransferSun",
+          "pricePerTransferTrx",
+          "energyPerTransfer",
+          "durationSeconds",
+          "salesAvailable",
+          "quickBuy",
+          "apiPayment",
+          "account"
+        ],
+        "description": "Current prices and the payment address of the no-sign-up purchase."
+      },
+      "PaymentStatus": {
+        "type": "object",
+        "properties": {
+          "txHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Hash of your TRX payment, lowercase."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_FOUND",
+              "AMOUNT_NOT_MATCHED",
+              "AWAITING_RECIPIENT",
+              "IN_PROGRESS",
+              "FULFILLED",
+              "FAILED"
+            ],
+            "description": "NOT_FOUND - not seen yet or not a payment to Trengy; AMOUNT_NOT_MATCHED - the amount matches no package; AWAITING_RECIPIENT - a payment to apiPayment.address waits for the recipient until recipientDeadlineAt; IN_PROGRESS - payment accepted, Energy is being delivered; FULFILLED - Energy delivered; FAILED - not fulfilled."
+          },
+          "statusDetail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "CHECKING",
+                  "DELAYED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with IN_PROGRESS: CHECKING - we are checking the result, do not pay again; DELAYED - taking longer than 2 minutes. null otherwise."
+          },
+          "transfers": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "USDT transfers of the matched package; null without a matched package."
+          },
+          "energy": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Energy of the matched package; null without a matched package."
+          },
+          "recipientAddress": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^T[1-9A-HJ-NP-Za-km-z]{33}$",
+                "description": "TRON address (base58, starts with T)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the Energy goes. A payment to quickBuy.address: the address the payment came from. A payment to apiPayment.address: the address named in the claim, or the paying address when none was named in time; null while AWAITING_RECIPIENT."
+          },
+          "delegationTxid": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hash of the Energy delegation, can be opened in TronScan. Only with FULFILLED, null otherwise."
+          },
+          "detectedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Time in ISO 8601, UTC."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When Trengy saw the payment; null with NOT_FOUND."
+          },
+          "fulfilledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Time in ISO 8601, UTC."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the Energy was delegated; only with FULFILLED."
+          },
+          "recipientDeadlineAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Time in ISO 8601, UTC."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for a payment to apiPayment.address: until when the recipient can be named (10 minutes after the payment block). After it the Energy goes to the paying address. null for a payment to quickBuy.address."
+          }
+        },
+        "required": [
+          "txHash",
+          "status",
+          "statusDetail",
+          "transfers",
+          "energy",
+          "recipientAddress",
+          "delegationTxid",
+          "detectedAt",
+          "fulfilledAt",
+          "recipientDeadlineAt"
+        ],
+        "description": "Status of a payment by its transaction hash."
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "Machine-readable code: INVALID_REQUEST, INVALID_ADDRESS, INVALID_SIGNATURE, SIGNATURE_MISMATCH, PAYER_PERMISSIONS_UNSUPPORTED, RECIPIENT_NOT_ACTIVATED, PAYMENT_NOT_FOUND, NOT_CLAIMABLE, CLAIM_NOT_NEEDED, ALREADY_CLAIMED, NOT_FOUND, RATE_LIMITED, SALES_UNAVAILABLE, CHECK_UNAVAILABLE, INTERNAL_ERROR, UNAUTHORIZED, FORBIDDEN, ADDRESS_TAKEN, INSUFFICIENT_BALANCE, KEY_LIMIT, IDEMPOTENCY_CONFLICT, SERVICE_UNAVAILABLE. New codes may be added."
+              },
+              "message": {
+                "type": "string",
+                "description": "Short explanation in English."
+              },
+              "requestId": {
+                "type": "string",
+                "description": "Request id, the same as the X-Request-Id header. Give it to support."
+              },
+              "field": {
+                "description": "The request field that is wrong, when one is.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "Error. The HTTP status tells the kind of error, a 200 response never carries an error."
+      },
+      "EnergyInfo": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "isSystemActive",
+          "maximumEnergyAvailable",
+          "energyUnitPriceInSun",
+          "minEnergyOrderAmount",
+          "depositAddress",
+          "serverTime"
+        ],
+        "properties": {
+          "isSystemActive": {
+            "type": "boolean",
+            "description": "Orders are accepted now. When false, do not send TRX and do not order."
+          },
+          "maximumEnergyAvailable": {
+            "type": "integer",
+            "description": "Energy we can sell right now: the limit of a purchase from the balance (one order or a whole batch together); 0 when unknown. A batch or an order under 65000 can have a lower limit for a while: then 400 invalid_resource_value with that limit in details.maximumEnergyAvailable. A TRX transfer to depositAddress is limited to 2000000 Energy (maxDepositEnergyAmount with ?extended=1)."
+          },
+          "energyUnitPriceInSun": {
+            "type": "integer",
+            "description": "Price of 1 unit of Energy in SUN."
+          },
+          "minEnergyOrderAmount": {
+            "type": "integer",
+            "description": "Minimum Energy per order: usually 32000; for a while it can be 65000 when smaller amounts cannot be sold right now."
+          },
+          "depositAddress": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send TRX here for Energy to the sender or to the address in the transaction Note: 1216000 to 76000037 SUN at 38 SUN per unit (Energy = floor(amount / energyUnitPriceInSun)); null - do not send (also while the transfer rule is off: memoRecipients false with ?extended=1)."
+          },
+          "serverTime": {
+            "type": "string",
+            "description": "Server time, ISO 8601 UTC."
+          }
+        }
+      },
+      "DepositOrder": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "depositHash",
+          "delegationHash",
+          "refundHash",
+          "status",
+          "created",
+          "executed",
+          "targetAddress",
+          "depositAmount",
+          "energyAmount"
+        ],
+        "properties": {
+          "depositHash": {
+            "type": "string",
+            "description": "Hash of your TRX transfer, lowercase."
+          },
+          "delegationHash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Hash of the Energy delegation; null until delivered."
+          },
+          "refundHash": {
+            "type": "null",
+            "description": "Always null: refunds of payments are made by support."
+          },
+          "status": {
+            "type": "string",
+            "description": "Created, Pending, ResourcesDelegated (final, delivered), Refunded (final, the cost is back on the balance). A payment to the payment address can also be AmountNotMatched, RecipientNotActivated or Failed: contact support, the TRX is returned by hand. Treat any other value as not final."
+          },
+          "created": {
+            "type": "string",
+            "description": "When we saw the payment, ISO 8601 UTC."
+          },
+          "executed": {
+            "type": "string",
+            "description": "When the Energy was delegated or the order last changed, ISO 8601 UTC."
+          },
+          "targetAddress": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Address that receives the Energy; null while it is not decided yet."
+          },
+          "depositAmount": {
+            "type": "number",
+            "description": "Amount of the transfer, TRX."
+          },
+          "energyAmount": {
+            "type": "integer",
+            "description": "Energy of the order; 0 when the amount matched nothing."
+          }
+        }
+      },
+      "CreateOrderRequest": {
+        "type": "object",
+        "required": [
+          "receiveAddress",
+          "resourceValue"
+        ],
+        "properties": {
+          "receiveAddress": {
+            "type": "string",
+            "description": "TRON address that receives the Energy. It must be activated."
+          },
+          "resourceValue": {
+            "type": "integer",
+            "minimum": 32000,
+            "description": "Energy to buy: up to maximumEnergyAvailable of GET /energy/info; more - 400 invalid_resource_value, nothing charged."
+          },
+          "rentDurationInHours": {
+            "type": "integer",
+            "enum": [
+              1
+            ],
+            "description": "Optional, only 1."
+          },
+          "clientOrderId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Your order number, unique in the account: a repeat returns the same order and does not charge again. Strongly recommended. The Idempotency-Key header is a synonym."
+          },
+          "expectedPrice": {
+            "type": "integer",
+            "description": "Trengy addition: the price of 1 unit in SUN you saw; another current price - 409 price_changed."
+          }
+        }
+      },
+      "CreateOrderResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "chargedInSun",
+          "priceInSun",
+          "balance"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Order number, use it with GET /energy/order/api/{id}."
+          },
+          "status": {
+            "type": "string",
+            "description": "Created for a new order; the current status for a repeat or with ?wait=1."
+          },
+          "chargedInSun": {
+            "type": "integer",
+            "description": "Charged from the balance, SUN."
+          },
+          "priceInSun": {
+            "type": "integer",
+            "description": "Price of 1 unit of Energy at acceptance, SUN."
+          },
+          "balance": {
+            "type": "number",
+            "description": "Balance left after this order, TRX."
+          }
+        }
+      },
+      "ApiOrder": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "clientOrderId",
+          "status",
+          "receiveAddress",
+          "resourceValue",
+          "rentDurationInHours",
+          "chargedInSun",
+          "delegationHash",
+          "created",
+          "updated"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Order number."
+          },
+          "clientOrderId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Your order number, if you sent one."
+          },
+          "status": {
+            "type": "string",
+            "description": "Created, Pending, ResourcesDelegated (final, delivered), Refunded (final, the cost is back on the balance). A payment to the payment address can also be AmountNotMatched, RecipientNotActivated or Failed: contact support, the TRX is returned by hand. Treat any other value as not final."
+          },
+          "receiveAddress": {
+            "type": "string",
+            "description": "Address that receives the Energy."
+          },
+          "resourceValue": {
+            "type": "integer",
+            "description": "Energy of the order."
+          },
+          "rentDurationInHours": {
+            "type": "integer",
+            "description": "Always 1."
+          },
+          "chargedInSun": {
+            "type": "integer",
+            "description": "Charged from the balance, SUN."
+          },
+          "delegationHash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Hash of the delegation; null until delivered."
+          },
+          "created": {
+            "type": "string",
+            "description": "ISO 8601 UTC."
+          },
+          "updated": {
+            "type": "string",
+            "description": "ISO 8601 UTC."
+          }
+        }
+      },
+      "RechargeAddress": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "address",
+          "ready",
+          "nextChangeAllowedAt"
+        ],
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Your personal address for topping up the balance; null while it is not assigned."
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "The address is assigned."
+          },
+          "nextChangeAllowedAt": {
+            "type": "string",
+            "description": "The address is permanent: always 9999-12-31T23:59:59Z (never)."
+          }
+        }
+      },
+      "AccountInfo": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "balance",
+          "energyUnitPriceInSun",
+          "rechargeAddress"
+        ],
+        "properties": {
+          "balance": {
+            "type": "number",
+            "description": "Balance available for orders, TRX."
+          },
+          "energyUnitPriceInSun": {
+            "type": "integer",
+            "description": "Price of 1 unit of Energy that POST /energy/order charges, SUN."
+          },
+          "rechargeAddress": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "address",
+              "ready",
+              "nextChangeAllowedAt"
+            ],
+            "properties": {
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Your personal address for topping up the balance; null while it is not assigned."
+              },
+              "ready": {
+                "type": "boolean",
+                "description": "The address is assigned."
+              },
+              "nextChangeAllowedAt": {
+                "type": "string",
+                "description": "The address is permanent: always 9999-12-31T23:59:59Z (never)."
+              }
+            }
+          }
+        }
+      },
+      "AccountBalance": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "balance"
+        ],
+        "properties": {
+          "balance": {
+            "type": "number",
+            "description": "Balance available for orders, TRX."
+          }
+        }
+      },
+      "BatchRequest": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "description": "Use transfers for every item or resourceValue for every item.",
+        "examples": [
+          {
+            "clientOrderId": "batch-2026-001",
+            "items": [
+              {
+                "receiveAddress": "<address 1>",
+                "transfers": 1
+              },
+              {
+                "receiveAddress": "<address 2>",
+                "transfers": 2
+              }
+            ]
+          }
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "required": [
+                "receiveAddress"
+              ],
+              "properties": {
+                "receiveAddress": {
+                  "type": "string",
+                  "description": "TRON address that receives the Energy. It must be activated."
+                },
+                "resourceValue": {
+                  "type": "integer",
+                  "minimum": 32000,
+                  "description": "Energy to buy; or transfers. All items together - up to maximumEnergyAvailable."
+                },
+                "transfers": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 30,
+                  "description": "Packages of 2.49 TRX each: n packages cost n x 2 490 000 SUN and give floor(n x 2 490 000 / energyUnitPriceInSun) Energy (65 526 for 1 at 38 SUN); or resourceValue."
+                }
+              }
+            }
+          },
+          "rentDurationInHours": {
+            "type": "integer",
+            "enum": [
+              1
+            ],
+            "description": "Optional, only 1."
+          },
+          "clientOrderId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Your order number for the whole batch; a repeat returns the same orders."
+          },
+          "expectedPrice": {
+            "type": "integer",
+            "description": "The price of 1 unit in SUN you saw; another current price - 409 price_changed."
+          }
+        }
+      },
+      "OrdersResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orders",
+          "chargedInSun",
+          "priceInSun",
+          "balance",
+          "balanceSun",
+          "replayed"
+        ],
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiOrder"
+            },
+            "description": "Accepted orders, in the order of items."
+          },
+          "chargedInSun": {
+            "type": "integer",
+            "description": "Charged from the balance for all orders, SUN."
+          },
+          "priceInSun": {
+            "type": "integer",
+            "description": "Price of 1 unit of Energy at acceptance, SUN."
+          },
+          "balance": {
+            "type": "number",
+            "description": "Balance left, TRX."
+          },
+          "balanceSun": {
+            "type": "string",
+            "description": "Balance left, SUN (string: exact integer)."
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "true - a repeat of an accepted clientOrderId, nothing charged again."
+          }
+        }
+      },
+      "OrdersPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orders",
+          "page",
+          "limit",
+          "hasMore"
+        ],
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiOrder"
+            },
+            "description": "Orders paid from the balance through the API, newest first."
+          },
+          "page": {
+            "type": "integer",
+            "description": "Page number, from 1."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Orders per page, up to 100."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "There is a next page."
+          }
+        }
+      },
+      "QuoteResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "chargedInSun",
+          "priceInSun"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "receiveAddress",
+                "resourceValue",
+                "transfers",
+                "chargedInSun"
+              ],
+              "properties": {
+                "receiveAddress": {
+                  "type": "string",
+                  "description": "Address from the request."
+                },
+                "resourceValue": {
+                  "type": "integer",
+                  "description": "Energy of this item."
+                },
+                "transfers": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Packages, when the item was given in transfers."
+                },
+                "chargedInSun": {
+                  "type": "integer",
+                  "description": "Price of this item, SUN."
+                }
+              }
+            }
+          },
+          "chargedInSun": {
+            "type": "integer",
+            "description": "Total price, SUN."
+          },
+          "priceInSun": {
+            "type": "integer",
+            "description": "Price of 1 unit of Energy, SUN."
+          }
+        }
+      },
+      "ValidationProblem": {
+        "type": "object",
+        "required": [
+          "errors"
+        ],
+        "description": "A malformed body or field: application/problem+json with errors per field and no code.",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "traceId": {
+            "type": "string"
+          }
+        }
+      },
+      "BusinessError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "insufficient_balance, invalid_address, receiver_not_activated, invalid_resource_value, invalid_rent_duration, invalid_client_order_id, invalid_request, system_inactive, address_change_too_soon; Trengy: forbidden, recipient_not_allowed, key_daily_limit, idempotency_conflict, price_changed, rate_limited, check_unavailable. Branch on the code only."
+          },
+          "message": {
+            "type": "string",
+            "description": "Explanation in English; may change."
+          }
+        }
+      },
+      "BusinessErrorExtended": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The same codes as BusinessError."
+          },
+          "message": {
+            "type": "string",
+            "description": "Explanation in English; may change."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Id of this request: give it to support."
+          },
+          "field": {
+            "type": "string",
+            "description": "The field of the request that caused the refusal."
+          },
+          "index": {
+            "type": "integer",
+            "description": "The item of a batch that caused the refusal, from 0."
+          },
+          "maximumEnergyAvailable": {
+            "type": "integer",
+            "description": "invalid_resource_value: Energy we can sell right now for this purchase (it can be lower than maximumEnergyAvailable of GET /energy/info for a batch or an order under 65000)."
+          },
+          "requestedEnergy": {
+            "type": "integer",
+            "description": "invalid_resource_value: Energy asked in the whole purchase."
+          },
+          "energyUnitPriceInSun": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "price_changed: the current price of 1 unit of Energy, SUN."
+          },
+          "spent24hInSun": {
+            "type": "string",
+            "description": "key_daily_limit: spent by the key in the last 24 hours, SUN (decimal string)."
+          },
+          "dailyLimitInSun": {
+            "type": "string",
+            "description": "key_daily_limit: the 24-hour limit of the key, SUN (decimal string)."
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        }
+      },
+      "EnergyInfoExtended": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "isSystemActive",
+          "maximumEnergyAvailable",
+          "energyUnitPriceInSun",
+          "minEnergyOrderAmount",
+          "depositAddress",
+          "serverTime"
+        ],
+        "properties": {
+          "isSystemActive": {
+            "type": "boolean",
+            "description": "Orders are accepted now. When false, do not send TRX and do not order."
+          },
+          "maximumEnergyAvailable": {
+            "type": "integer",
+            "description": "Energy we can sell right now: the limit of a purchase from the balance (one order or a whole batch together); 0 when unknown. A batch or an order under 65000 can have a lower limit for a while: then 400 invalid_resource_value with that limit in details.maximumEnergyAvailable. A TRX transfer to depositAddress is limited to 2000000 Energy (maxDepositEnergyAmount with ?extended=1)."
+          },
+          "energyUnitPriceInSun": {
+            "type": "integer",
+            "description": "Price of 1 unit of Energy in SUN."
+          },
+          "minEnergyOrderAmount": {
+            "type": "integer",
+            "description": "Minimum Energy per order: usually 32000; for a while it can be 65000 when smaller amounts cannot be sold right now."
+          },
+          "depositAddress": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send TRX here for Energy to the sender or to the address in the transaction Note: 1216000 to 76000037 SUN at 38 SUN per unit (Energy = floor(amount / energyUnitPriceInSun)); null - do not send (also while the transfer rule is off: memoRecipients false with ?extended=1)."
+          },
+          "serverTime": {
+            "type": "string",
+            "description": "Server time, ISO 8601 UTC."
+          }
+        }
+      },
+      "DepositOrderExtended": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "depositHash",
+          "delegationHash",
+          "refundHash",
+          "status",
+          "created",
+          "executed",
+          "targetAddress",
+          "depositAmount",
+          "energyAmount"
+        ],
+        "properties": {
+          "depositHash": {
+            "type": "string",
+            "description": "Hash of your TRX transfer, lowercase."
+          },
+          "delegationHash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Hash of the Energy delegation; null until delivered."
+          },
+          "refundHash": {
+            "type": "null",
+            "description": "Always null: refunds of payments are made by support."
+          },
+          "status": {
+            "type": "string",
+            "description": "Created, Pending, ResourcesDelegated (final, delivered), Refunded (final, the cost is back on the balance). A payment to the payment address can also be AmountNotMatched, RecipientNotActivated or Failed: contact support, the TRX is returned by hand. Treat any other value as not final."
+          },
+          "created": {
+            "type": "string",
+            "description": "When we saw the payment, ISO 8601 UTC."
+          },
+          "executed": {
+            "type": "string",
+            "description": "When the Energy was delegated or the order last changed, ISO 8601 UTC."
+          },
+          "targetAddress": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Address that receives the Energy; null while it is not decided yet."
+          },
+          "depositAmount": {
+            "type": "number",
+            "description": "Amount of the transfer, TRX."
+          },
+          "energyAmount": {
+            "type": "integer",
+            "description": "Energy of the order; 0 when the amount matched nothing."
+          }
+        }
+      },
+      "CreateOrderResponseExtended": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "status",
+          "chargedInSun",
+          "priceInSun",
+          "balance"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Order number, use it with GET /energy/order/api/{id}."
+          },
+          "status": {
+            "type": "string",
+            "description": "Created for a new order; the current status for a repeat or with ?wait=1."
+          },
+          "chargedInSun": {
+            "type": "integer",
+            "description": "Charged from the balance, SUN."
+          },
+          "priceInSun": {
+            "type": "integer",
+            "description": "Price of 1 unit of Energy at acceptance, SUN."
+          },
+          "balance": {
+            "type": "number",
+            "description": "Balance left after this order, TRX."
+          }
+        }
+      },
+      "ApiOrderExtended": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "clientOrderId",
+          "status",
+          "receiveAddress",
+          "resourceValue",
+          "rentDurationInHours",
+          "chargedInSun",
+          "delegationHash",
+          "created",
+          "updated"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Order number."
+          },
+          "clientOrderId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Your order number, if you sent one."
+          },
+          "status": {
+            "type": "string",
+            "description": "Created, Pending, ResourcesDelegated (final, delivered), Refunded (final, the cost is back on the balance). A payment to the payment address can also be AmountNotMatched, RecipientNotActivated or Failed: contact support, the TRX is returned by hand. Treat any other value as not final."
+          },
+          "receiveAddress": {
+            "type": "string",
+            "description": "Address that receives the Energy."
+          },
+          "resourceValue": {
+            "type": "integer",
+            "description": "Energy of the order."
+          },
+          "rentDurationInHours": {
+            "type": "integer",
+            "description": "Always 1."
+          },
+          "chargedInSun": {
+            "type": "integer",
+            "description": "Charged from the balance, SUN."
+          },
+          "delegationHash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Hash of the delegation; null until delivered."
+          },
+          "created": {
+            "type": "string",
+            "description": "ISO 8601 UTC."
+          },
+          "updated": {
+            "type": "string",
+            "description": "ISO 8601 UTC."
+          }
+        }
+      },
+      "RechargeAddressExtended": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "address",
+          "ready",
+          "nextChangeAllowedAt"
+        ],
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Your personal address for topping up the balance; null while it is not assigned."
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "The address is assigned."
+          },
+          "nextChangeAllowedAt": {
+            "type": "string",
+            "description": "The address is permanent: always 9999-12-31T23:59:59Z (never)."
+          }
+        }
+      },
+      "AccountInfoExtended": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "balance",
+          "energyUnitPriceInSun",
+          "rechargeAddress"
+        ],
+        "properties": {
+          "balance": {
+            "type": "number",
+            "description": "Balance available for orders, TRX."
+          },
+          "energyUnitPriceInSun": {
+            "type": "integer",
+            "description": "Price of 1 unit of Energy that POST /energy/order charges, SUN."
+          },
+          "rechargeAddress": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "address",
+              "ready",
+              "nextChangeAllowedAt"
+            ],
+            "properties": {
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Your personal address for topping up the balance; null while it is not assigned."
+              },
+              "ready": {
+                "type": "boolean",
+                "description": "The address is assigned."
+              },
+              "nextChangeAllowedAt": {
+                "type": "string",
+                "description": "The address is permanent: always 9999-12-31T23:59:59Z (never)."
+              }
+            }
+          }
+        }
+      },
+      "AccountBalanceExtended": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "balance"
+        ],
+        "properties": {
+          "balance": {
+            "type": "number",
+            "description": "Balance available for orders, TRX."
+          }
+        }
+      },
+      "OrdersResponseExtended": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "orders",
+          "chargedInSun",
+          "priceInSun",
+          "balance",
+          "balanceSun",
+          "replayed"
+        ],
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiOrderExtended"
+            },
+            "description": "Accepted orders, in the order of items."
+          },
+          "chargedInSun": {
+            "type": "integer",
+            "description": "Charged from the balance for all orders, SUN."
+          },
+          "priceInSun": {
+            "type": "integer",
+            "description": "Price of 1 unit of Energy at acceptance, SUN."
+          },
+          "balance": {
+            "type": "number",
+            "description": "Balance left, TRX."
+          },
+          "balanceSun": {
+            "type": "string",
+            "description": "Balance left, SUN (string: exact integer)."
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "true - a repeat of an accepted clientOrderId, nothing charged again."
+          }
+        }
+      },
+      "OrdersPageExtended": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "orders",
+          "page",
+          "limit",
+          "hasMore"
+        ],
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiOrderExtended"
+            },
+            "description": "Orders paid from the balance through the API, newest first."
+          },
+          "page": {
+            "type": "integer",
+            "description": "Page number, from 1."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Orders per page, up to 100."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "There is a next page."
+          }
+        }
+      },
+      "QuoteResponseExtended": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "items",
+          "chargedInSun",
+          "priceInSun"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": [
+                "receiveAddress",
+                "resourceValue",
+                "transfers",
+                "chargedInSun"
+              ],
+              "properties": {
+                "receiveAddress": {
+                  "type": "string",
+                  "description": "Address from the request."
+                },
+                "resourceValue": {
+                  "type": "integer",
+                  "description": "Energy of this item."
+                },
+                "transfers": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Packages, when the item was given in transfers."
+                },
+                "chargedInSun": {
+                  "type": "integer",
+                  "description": "Price of this item, SUN."
+                }
+              }
+            }
+          },
+          "chargedInSun": {
+            "type": "integer",
+            "description": "Total price, SUN."
+          },
+          "priceInSun": {
+            "type": "integer",
+            "description": "Price of 1 unit of Energy, SUN."
+          }
+        }
+      }
+    },
+    "headers": {
+      "X-Request-Id": {
+        "description": "Request id. Give it to support when asking about a request.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Retry-After": {
+        "description": "Seconds to wait before the next request.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "responses": {
+      "RateLimited": {
+        "description": "More than 10 requests per second from one IP.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Retry-After": {
+            "$ref": "#/components/headers/Retry-After"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "Error on our side. Repeat the request a bit later.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "ApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Api-Key",
+        "description": "Your API key (trg_live_...). Never in the URL: a key in the query string is refused with 400."
+      },
+      "Bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The same key as Authorization: Bearer trg_live_..."
+      }
+    }
+  }
+}
